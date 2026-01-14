@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>ObCrow - Trust Held. Deal Sealed.</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body { 
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+            margin: 0;
+            padding: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="text/babel">
+const { useState, useRef } = React;
+
+// Icon components (simplified for standalone)
+const IconWrapper = ({ name, className = "w-5 h-5" }) => {
+    const icons = {
+        'bird': '🦅',
+        'eye': '👁️',
+        'dollar-sign': '💵',
+        'clock': '⏰',
+        'check-circle': '✅',
+        'alert-circle': '⚠️',
+        'feather': '🪶',
+        'send': '📤',
+        'trending-up': '📈',
+        'users': '👥',
+        'file-text': '📄',
+        'alert-triangle': '⚠️',
+        'message-circle': '💬',
+        'x': '✖️'
+    };
+    return <span className="inline-block">{icons[name] || '•'}</span>;
+};
+
+const Bird = (props) => <IconWrapper name="bird" {...props} />;
+const Eye = (props) => <IconWrapper name="eye" {...props} />;
+const DollarSign = (props) => <IconWrapper name="dollar-sign" {...props} />;
+const Clock = (props) => <IconWrapper name="clock" {...props} />;
+const CheckCircle = (props) => <IconWrapper name="check-circle" {...props} />;
+const AlertCircle = (props) => <IconWrapper name="alert-circle" {...props} />;
+const Feather = (props) => <IconWrapper name="feather" {...props} />;
+const Send = (props) => <IconWrapper name="send" {...props} />;
+const TrendingUp = (props) => <IconWrapper name="trending-up" {...props} />;
+const Users = (props) => <IconWrapper name="users" {...props} />;
+const FileText = (props) => <IconWrapper name="file-text" {...props} />;
+const AlertTriangle = (props) => <IconWrapper name="alert-triangle" {...props} />;
+const MessageCircle = (props) => <IconWrapper name="message-circle" {...props} />;
+const X = (props) => <IconWrapper name="x" {...props} />;
+
+const ObCrowApp = () => {
+  const [currentView, setCurrentView] = useState('login');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [users, setUsers] = useState([
+    { id: 1, email: 'buyer@example.com', password: 'buyer123', role: 'buyer', name: 'John Buyer', balance: 5000 },
+    { id: 2, email: 'seller@example.com', password: 'seller123', role: 'seller', name: 'Jane Seller', balance: 3000 },
+    { id: 3, email: 'admin@example.com', password: 'admin123', role: 'admin', name: 'Admin User', balance: 0 }
+  ]);
+  const [transactions, setTransactions] = useState([
+    { 
+      id: 1, 
+      buyerId: 1, 
+      sellerId: 2, 
+      amount: 500, 
+      description: 'Laptop Purchase', 
+      status: 'pending', 
+      createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+      sellerVerified: false,
+      sellerVerifiedAt: null,
+      appeal: null,
+      messages: [
+        {
+          id: 1,
+          senderId: 1,
+          senderName: 'John Buyer',
+          text: 'Hi! Is this laptop still available?',
+          timestamp: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 2,
+          senderId: 2,
+          senderName: 'Jane Seller',
+          text: 'Yes, it is! In excellent condition.',
+          timestamp: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000 + 3600000).toISOString()
+        },
+        {
+          id: 3,
+          senderId: 1,
+          senderName: 'John Buyer',
+          text: 'Great! When can you ship it?',
+          timestamp: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString()
+        }
+      ]
+    }
+  ]);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const getDaysElapsed = (dateString) => {
+    const created = new Date(dateString);
+    const now = new Date();
+    const diffTime = Math.abs(now - created);
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  const isSellerTimeoutExceeded = (transaction) => {
+    return !transaction.sellerVerified && getDaysElapsed(transaction.createdAt) >= 7;
+  };
+
+  const isBuyerTimeoutExceeded = (transaction) => {
+    if (!transaction.sellerVerified || !transaction.sellerVerifiedAt) return false;
+    return getDaysElapsed(transaction.sellerVerifiedAt) >= 3;
+  };
+
+  const handleLogin = (e) => {
+    if (e) e.preventDefault();
+    
+    const user = users.find(u => u.email.toLowerCase() === loginEmail.toLowerCase() && u.password === loginPassword);
+    
+    if (user) {
+      setCurrentUser(user);
+      setCurrentView('dashboard');
+      setError('');
+      setLoginEmail('');
+      setLoginPassword('');
+    } else {
+      setError('Invalid email or password. Please check your credentials.');
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setCurrentView('login');
+    setLoginEmail('');
+    setLoginPassword('');
+    setError('');
+  };
+
+  const createTransaction = (sellerId, amount, description) => {
+    if (currentUser.balance < amount) {
+      alert('Insufficient balance');
+      return;
+    }
+
+    const newTransaction = {
+      id: transactions.length + 1,
+      buyerId: currentUser.id,
+      sellerId: parseInt(sellerId),
+      amount: parseFloat(amount),
+      description,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      sellerVerified: false,
+      sellerVerifiedAt: null,
+      appeal: null,
+      messages: []
+    };
+
+    setTransactions([...transactions, newTransaction]);
+    setUsers(users.map(u => 
+      u.id === currentUser.id ? { ...u, balance: u.balance - amount } : u
+    ));
+    setCurrentUser({ ...currentUser, balance: currentUser.balance - amount });
+    alert('Transaction created and funds deposited to escrow');
+  };
+
+  const sendMessage = (transactionId, message) => {
+    setTransactions(transactions.map(t => 
+      t.id === transactionId ? {
+        ...t,
+        messages: [...(t.messages || []), {
+          id: (t.messages || []).length + 1,
+          senderId: currentUser.id,
+          senderName: currentUser.name,
+          text: message,
+          timestamp: new Date().toISOString()
+        }]
+      } : t
+    ));
+  };
+
+  const sellerVerifyTransaction = (transactionId) => {
+    setTransactions(transactions.map(t => 
+      t.id === transactionId ? { 
+        ...t, 
+        sellerVerified: true, 
+        sellerVerifiedAt: new Date().toISOString() 
+      } : t
+    ));
+    alert('Transaction verified! Buyer now has 3 days to confirm receipt.');
+  };
+
+  const releasePayment = (transactionId) => {
+    const transaction = transactions.find(t => t.id === transactionId);
+    if (!transaction) return;
+
+    setTransactions(transactions.map(t => 
+      t.id === transactionId ? { ...t, status: 'completed' } : t
+    ));
+
+    setUsers(users.map(u => 
+      u.id === transaction.sellerId ? { ...u, balance: u.balance + transaction.amount } : u
+    ));
+
+    alert('Payment released to seller');
+  };
+
+  const requestRefund = (transactionId) => {
+    setTransactions(transactions.map(t => 
+      t.id === transactionId ? { ...t, status: 'refund_requested' } : t
+    ));
+    alert('Refund requested. Admin will review.');
+  };
+
+  const cancelAndRefund = (transactionId) => {
+    const transaction = transactions.find(t => t.id === transactionId);
+    if (!transaction) return;
+
+    setTransactions(transactions.map(t => 
+      t.id === transactionId ? { ...t, status: 'refunded' } : t
+    ));
+
+    setUsers(users.map(u => 
+      u.id === transaction.buyerId ? { ...u, balance: u.balance + transaction.amount } : u
+    ));
+
+    if (currentUser.id === transaction.buyerId) {
+      setCurrentUser({ ...currentUser, balance: currentUser.balance + transaction.amount });
+    }
+
+    alert('Transaction cancelled and funds refunded to buyer');
+  };
+
+  const fileAppeal = (transactionId, reason) => {
+    setTransactions(transactions.map(t => 
+      t.id === transactionId ? { 
+        ...t, 
+        status: 'disputed',
+        appeal: { reason, filedAt: new Date().toISOString(), filedBy: currentUser.id }
+      } : t
+    ));
+    alert('Appeal filed successfully');
+  };
+
+  const adminResolveDispute = (transactionId, resolution) => {
+    const transaction = transactions.find(t => t.id === transactionId);
+    if (!transaction) return;
+
+    if (resolution === 'refund') {
+      setTransactions(transactions.map(t => 
+        t.id === transactionId ? { ...t, status: 'refunded' } : t
+      ));
+      setUsers(users.map(u => 
+        u.id === transaction.buyerId ? { ...u, balance: u.balance + transaction.amount } : u
+      ));
+      alert('Dispute resolved: Refund issued to buyer');
+    } else if (resolution === 'release') {
+      setTransactions(transactions.map(t => 
+        t.id === transactionId ? { ...t, status: 'completed' } : t
+      ));
+      setUsers(users.map(u => 
+        u.id === transaction.sellerId ? { ...u, balance: u.balance + transaction.amount } : u
+      ));
+      alert('Dispute resolved: Payment released to seller');
+    }
+  };
+
+  const deposit = (amount) => {
+    const depositAmt = parseFloat(amount);
+    setUsers(users.map(u => 
+      u.id === currentUser.id ? { ...u, balance: u.balance + depositAmt } : u
+    ));
+    setCurrentUser({ ...currentUser, balance: currentUser.balance + depositAmt });
+    alert(`Successfully deposited $${amount}`);
+  };
+
+  const withdraw = (amount) => {
+    const withdrawAmt = parseFloat(amount);
+    if (currentUser.balance < withdrawAmt) {
+      alert('Insufficient balance');
+      return;
+    }
+    setUsers(users.map(u => 
+      u.id === currentUser.id ? { ...u, balance: u.balance - withdrawAmt } : u
+    ));
+    setCurrentUser({ ...currentUser, balance: currentUser.balance - withdrawAmt });
+    alert(`Successfully withdrawn $${amount}`);
+  };
+
+  if (currentView === 'login') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-black flex items-center justify-center p-4">
+        <div className="bg-gradient-to-br from-gray-900 to-black border-2 border-purple-500 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+          <div className="flex items-center justify-center mb-6">
+            <Bird className="w-16 h-16 text-purple-400 mr-3 animate-pulse" />
+            <div>
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">ObCrow</h1>
+              <p className="text-xs text-purple-300">Trust Held. Deal Sealed.</p>
+            </div>
+          </div>
+          <p className="text-gray-400 text-center mb-8 flex items-center justify-center">
+            <Eye className="w-4 h-4 mr-2" />
+            Smart escrow for safer transactions
+          </p>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-purple-300 mb-2">Email</label>
+              <input
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-800 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                placeholder="Enter your email"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-purple-300 mb-2">Password</label>
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleLogin();
+                  }
+                }}
+                className="w-full px-4 py-3 bg-gray-800 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                placeholder="Enter your password"
+              />
+            </div>
+            {error && (
+              <div className="flex items-center text-red-400 text-sm bg-red-900 bg-opacity-30 p-3 rounded-lg border border-red-500">
+                <AlertCircle className="w-4 h-4 mr-2" />
+                {error}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLogin();
+              }}
+              className="w-full bg-gradient-to-r from-purple-600 to-pink-600 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-pink-700 transition shadow-lg"
+            >
+              Sign In
+            </button>
+          </div>
+
+          <div className="mt-6 p-4 bg-gray-800 bg-opacity-50 border border-purple-500 rounded-lg">
+            <p className="text-xs text-purple-300 font-semibold mb-2 flex items-center">
+              <Feather className="w-3 h-3 mr-1" />
+              Demo Accounts:
+            </p>
+            <p className="text-xs text-gray-400">Buyer: buyer@example.com / buyer123</p>
+            <p className="text-xs text-gray-400">Seller: seller@example.com / seller123</p>
+            <p className="text-xs text-gray-400">Admin: admin@example.com / admin123</p>
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <button
+              onClick={() => {
+                setLoginEmail('buyer@example.com');
+                setLoginPassword('buyer123');
+              }}
+              className="flex-1 bg-gray-800 border border-purple-500 text-purple-300 py-2 rounded-lg text-sm hover:bg-gray-700 transition"
+            >
+              Use Buyer
+            </button>
+            <button
+              onClick={() => {
+                setLoginEmail('seller@example.com');
+                setLoginPassword('seller123');
+              }}
+              className="flex-1 bg-gray-800 border border-purple-500 text-purple-300 py-2 rounded-lg text-sm hover:bg-gray-700 transition"
+            >
+              Use Seller
+            </button>
+            <button
+              onClick={() => {
+                setLoginEmail('admin@example.com');
+                setLoginPassword('admin123');
+              }}
+              className="flex-1 bg-gray-800 border border-purple-500 text-purple-300 py-2 rounded-lg text-sm hover:bg-gray-700 transition"
+            >
+              Use Admin
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-black">
+      <nav className="bg-gradient-to-r from-purple-900 to-black border-b-2 border-purple-500 text-white p-4 shadow-2xl">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center">
+            <Bird className="w-10 h-10 mr-3 text-purple-400 animate-pulse" />
+            <div>
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">ObCrow</h1>
+              <p className="text-xs text-purple-300">Trust Held. Deal Sealed.</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-6">
+            <span className="font-medium text-purple-200">{currentUser.name}</span>
+            <span className="bg-purple-600 px-3 py-1 rounded-full text-sm border border-purple-400">{currentUser.role}</span>
+            <button
+              onClick={handleLogout}
+              className="bg-purple-700 px-4 py-2 rounded-lg hover:bg-purple-800 transition border border-purple-500"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div className="max-w-7xl mx-auto p-6">
+        <div className="mb-8">
+          <div className="flex space-x-4 mb-6">
+            <button
+              onClick={() => setCurrentView('dashboard')}
+              className={`px-6 py-3 rounded-lg font-semibold transition border-2 ${
+                currentView === 'dashboard' 
+                  ? 'bg-purple-600 text-white border-purple-400' 
+                  : 'bg-gray-800 text-purple-300 border-purple-600 hover:bg-gray-700'
+              }`}
+            >
+              Dashboard
+            </button>
+            {currentUser.role !== 'admin' && (
+              <>
+                <button
+                  onClick={() => setCurrentView('wallet')}
+                  className={`px-6 py-3 rounded-lg font-semibold transition border-2 ${
+                    currentView === 'wallet' 
+                      ? 'bg-purple-600 text-white border-purple-400' 
+                      : 'bg-gray-800 text-purple-300 border-purple-600 hover:bg-gray-700'
+                  }`}
+                >
+                  Wallet
+                </button>
+                <button
+                  onClick={() => setCurrentView('transactions')}
+                  className={`px-6 py-3 rounded-lg font-semibold transition border-2 ${
+                    currentView === 'transactions' 
+                      ? 'bg-purple-600 text-white border-purple-400' 
+                      : 'bg-gray-800 text-purple-300 border-purple-600 hover:bg-gray-700'
+                  }`}
+                >
+                  Transactions
+                </button>
+              </>
+            )}
+            {currentUser.role === 'buyer' && (
+              <button
+                onClick={() => setCurrentView('newTransaction')}
+                className={`px-6 py-3 rounded-lg font-semibold transition border-2 ${
+                  currentView === 'newTransaction' 
+                    ? 'bg-purple-600 text-white border-purple-400' 
+                    : 'bg-gray-800 text-purple-300 border-purple-600 hover:bg-gray-700'
+                }`}
+              >
+                New Transaction
+              </button>
+            )}
+            {currentUser.role === 'admin' && (
+              <button
+                onClick={() => setCurrentView('admin')}
+                className={`px-6 py-3 rounded-lg font-semibold transition border-2 ${
+                  currentView === 'admin' 
+                    ? 'bg-purple-600 text-white border-purple-400' 
+                    : 'bg-gray-800 text-purple-300 border-purple-600 hover:bg-gray-700'
+                }`}
+              >
+                Admin Panel
+              </button>
+            )}
+          </div>
+        </div>
+
+        {currentView === 'dashboard' && (
+          <DashboardView 
+            currentUser={currentUser} 
+            transactions={transactions} 
+            users={users}
+            getDaysElapsed={getDaysElapsed}
+          />
+        )}
+
+        {currentView === 'wallet' && (
+          <WalletView 
+            currentUser={currentUser} 
+            deposit={deposit} 
+            withdraw={withdraw}
+          />
+        )}
+
+        {currentView === 'transactions' && (
+          <TransactionsView 
+            currentUser={currentUser} 
+            transactions={transactions} 
+            users={users}
+            releasePayment={releasePayment}
+            requestRefund={requestRefund}
+            fileAppeal={fileAppeal}
+            sellerVerifyTransaction={sellerVerifyTransaction}
+            cancelAndRefund={cancelAndRefund}
+            getDaysElapsed={getDaysElapsed}
+            isSellerTimeoutExceeded={isSellerTimeoutExceeded}
+            isBuyerTimeoutExceeded={isBuyerTimeoutExceeded}
+            sendMessage={sendMessage}
+          />
+        )}
+
+        {currentView === 'newTransaction' && (
+          <NewTransactionView 
+            users={users} 
+            currentUser={currentUser} 
+            createTransaction={createTransaction}
+          />
+        )}
+
+        {currentView === 'admin' && (
+          <AdminView 
+            transactions={transactions} 
+            users={users}
+            adminResolveDispute={adminResolveDispute}
+            getDaysElapsed={getDaysElapsed}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ChatInterface = ({ transaction, currentUser, users, sendMessage }) => {
+  const [message, setMessage] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const messagesEndRef = React.useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  React.useEffect(() => {
+    if (isOpen) {
+      scrollToBottom();
+    }
+  }, [transaction.messages, isOpen]);
+
+  const otherUser = users.find(u => 
+    u.id === (transaction.buyerId === currentUser.id ? transaction.sellerId : transaction.buyerId)
+  );
+
+  const handleSend = (e) => {
+    e.preventDefault();
+    if (message.trim()) {
+      sendMessage(transaction.id, message);
+      setMessage('');
+    }
+  };
+
+  return (
+    <div className="mt-4">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center text-purple-300 hover:text-purple-200 transition"
+      >
+        <MessageCircle className="w-5 h-5 mr-2" />
+        {isOpen ? 'Hide Chat' : `Chat with ${otherUser?.name}`}
+        {transaction.messages && transaction.messages.length > 0 && (
+          <span className="ml-2 bg-purple-600 text-white text-xs px-2 py-1 rounded-full">
+            {transaction.messages.length}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="mt-3 bg-gray-800 border-2 border-purple-600 rounded-lg overflow-hidden">
+          <div className="bg-purple-900 bg-opacity-50 p-3 flex justify-between items-center border-b border-purple-600">
+            <div className="flex items-center">
+              <MessageCircle className="w-5 h-5 mr-2 text-purple-300" />
+              <span className="text-sm font-semibold text-purple-200">Chat with {otherUser?.name}</span>
+            </div>
+            <button onClick={() => setIsOpen(false)} className="text-purple-300 hover:text-purple-200">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="h-64 overflow-y-auto p-4 space-y-3">
+            {(!transaction.messages || transaction.messages.length === 0) && (
+              <p className="text-gray-500 text-sm text-center py-8">No messages yet. Start the conversation!</p>
+            )}
+            
+            {transaction.messages && transaction.messages.map((msg) => {
+              const isCurrentUser = msg.senderId === currentUser.id;
+              return (
+                <div key={msg.id} className={`flex ${isCurrentUser ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-xs px-4 py-2 rounded-lg ${
+                    isCurrentUser 
+                      ? 'bg-purple-600 text-white' 
+                      : 'bg-gray-700 text-gray-200'
+                  }`}>
+                    <p className="text-xs font-semibold mb-1 opacity-75">{msg.senderName}</p>
+                    <p className="text-sm">{msg.text}</p>
+                    <p className="text-xs opacity-60 mt-1">
+                      {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <form onSubmit={handleSend} className="p-3 bg-gray-900 border-t border-purple-600">
+            <div className="flex space-x-2">
+              <input
+                type="text"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Type a message..."
+                className="flex-1 px-3 py-2 bg-gray-800 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500 text-sm"
+              />
+              <button
+                type="submit"
+                className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const DashboardView = ({ currentUser, transactions, users, getDaysElapsed }) => {
+  const userTransactions = transactions.filter(t => 
+    t.buyerId === currentUser.id || t.sellerId === currentUser.id
+  );
+
+  const stats = {
+    pending: userTransactions.filter(t => t.status === 'pending').length,
+    completed: userTransactions.filter(t => t.status === 'completed').length,
+    disputed: userTransactions.filter(t => t.status === 'disputed').length,
+  };
+
+  return (
+    <div>
+      <h2 className="text-3xl font-bold text-purple-300 mb-6 flex items-center">
+        <Eye className="w-8 h-8 mr-3" />
+        Dashboard
+      </h2>
+      
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-green-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-green-400 text-sm font-semibold">Balance</p>
+              <p className="text-3xl font-bold text-white">${currentUser.balance.toFixed(2)}</p>
+            </div>
+            <DollarSign className="w-12 h-12 text-green-500" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-yellow-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-yellow-400 text-sm font-semibold">Pending</p>
+              <p className="text-3xl font-bold text-white">{stats.pending}</p>
+            </div>
+            <Clock className="w-12 h-12 text-yellow-500" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-green-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-green-400 text-sm font-semibold">Completed</p>
+              <p className="text-3xl font-bold text-white">{stats.completed}</p>
+            </div>
+            <CheckCircle className="w-12 h-12 text-green-500" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-red-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-red-400 text-sm font-semibold">Disputed</p>
+              <p className="text-3xl font-bold text-white">{stats.disputed}</p>
+            </div>
+            <AlertCircle className="w-12 h-12 text-red-500" />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-500 rounded-xl shadow-md p-6">
+        <h3 className="text-xl font-bold text-purple-300 mb-4 flex items-center">
+          <Feather className="w-5 h-5 mr-2" />
+          Recent Transactions
+        </h3>
+        <div className="space-y-4">
+          {userTransactions.slice(0, 5).map(transaction => {
+            const otherUser = users.find(u => 
+              u.id === (transaction.buyerId === currentUser.id ? transaction.sellerId : transaction.buyerId)
+            );
+            const daysAgo = getDaysElapsed(transaction.createdAt);
+            
+            return (
+              <div key={transaction.id} className="flex items-center justify-between p-4 bg-gray-800 border border-purple-600 rounded-lg hover:border-purple-400 transition">
+                <div>
+                  <p className="font-semibold text-white">{transaction.description}</p>
+                  <p className="text-sm text-purple-300">
+                    {transaction.buyerId === currentUser.id ? 'To: ' : 'From: '}
+                    {otherUser?.name}
+                  </p>
+                  <p className="text-xs text-gray-400 flex items-center mt-1">
+                    <Clock className="w-3 h-3 mr-1" />
+                    {daysAgo} {daysAgo === 1 ? 'day' : 'days'} ago
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-white">${transaction.amount.toFixed(2)}</p>
+                  <StatusBadge status={transaction.status} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const WalletView = ({ currentUser, deposit, withdraw }) => {
+  const [depositAmount, setDepositAmount] = useState('');
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+
+  const handleDeposit = (e) => {
+    e.preventDefault();
+    if (depositAmount && parseFloat(depositAmount) > 0) {
+      deposit(depositAmount);
+      setDepositAmount('');
+    }
+  };
+
+  const handleWithdraw = (e) => {
+    e.preventDefault();
+    if (withdrawAmount && parseFloat(withdrawAmount) > 0) {
+      withdraw(withdrawAmount);
+      setWithdrawAmount('');
+    }
+  };
+
+  return (
+    <div>
+      <h2 className="text-3xl font-bold text-purple-300 mb-6 flex items-center">
+        <DollarSign className="w-8 h-8 mr-3" />
+        Wallet
+      </h2>
+      
+      <div className="bg-gradient-to-r from-purple-900 to-pink-900 border-2 border-purple-500 rounded-xl shadow-lg p-8 mb-8 text-white">
+        <p className="text-lg mb-2 text-purple-200">Available Balance</p>
+        <p className="text-5xl font-bold">${currentUser.balance.toFixed(2)}</p>
+        <div className="mt-4 flex items-center text-purple-300">
+          <Bird className="w-5 h-5 mr-2" />
+          <span className="text-sm">Secured by ObCrow</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-green-500 rounded-xl shadow-md p-6">
+          <h3 className="text-xl font-bold text-green-400 mb-4 flex items-center">
+            <TrendingUp className="w-6 h-6 mr-2" />
+            Deposit Funds
+          </h3>
+          <form onSubmit={handleDeposit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-green-300 mb-2">Amount</label>
+              <input
+                type="number"
+                step="0.01"
+                value={depositAmount}
+                onChange={(e) => setDepositAmount(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-800 border border-green-500 text-white rounded-lg focus:ring-2 focus:ring-green-500"
+                placeholder="Enter amount"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition border border-green-500"
+            >
+              Deposit
+            </button>
+          </form>
+        </div>
+
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-blue-500 rounded-xl shadow-md p-6">
+          <h3 className="text-xl font-bold text-blue-400 mb-4 flex items-center">
+            <Send className="w-6 h-6 mr-2" />
+            Withdraw Funds
+          </h3>
+          <form onSubmit={handleWithdraw} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-blue-300 mb-2">Amount</label>
+              <input
+                type="number"
+                step="0.01"
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-800 border border-blue-500 text-white rounded-lg focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter amount"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition border border-blue-500"
+            >
+              Withdraw
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const TransactionsView = ({ 
+  currentUser, 
+  transactions, 
+  users, 
+  releasePayment, 
+  requestRefund, 
+  fileAppeal,
+  sellerVerifyTransaction,
+  cancelAndRefund,
+  getDaysElapsed,
+  isSellerTimeoutExceeded,
+  isBuyerTimeoutExceeded,
+  sendMessage
+}) => {
+  const [appealReason, setAppealReason] = useState('');
+  const [appealingTx, setAppealingTx] = useState(null);
+
+  const userTransactions = transactions.filter(t => 
+    t.buyerId === currentUser.id || t.sellerId === currentUser.id
+  );
+
+  const handleFileAppeal = (e) => {
+    e.preventDefault();
+    if (appealReason && appealingTx) {
+      fileAppeal(appealingTx, appealReason);
+      setAppealReason('');
+      setAppealingTx(null);
+    }
+  };
+
+  return (
+    <div>
+      <h2 className="text-3xl font-bold text-purple-300 mb-6 flex items-center">
+        <FileText className="w-8 h-8 mr-3" />
+        All Transactions
+      </h2>
+      
+      <div className="space-y-4">
+        {userTransactions.map(transaction => {
+          const otherUser = users.find(u => 
+            u.id === (transaction.buyerId === currentUser.id ? transaction.sellerId : transaction.buyerId)
+          );
+          const isBuyer = transaction.buyerId === currentUser.id;
+          const isSeller = transaction.sellerId === currentUser.id;
+          const daysElapsed = getDaysElapsed(transaction.createdAt);
+          const sellerTimeout = isSellerTimeoutExceeded(transaction);
+          const buyerTimeout = isBuyerTimeoutExceeded(transaction);
+          
+          let daysSinceSellerVerified = 0;
+          if (transaction.sellerVerifiedAt) {
+            daysSinceSellerVerified = getDaysElapsed(transaction.sellerVerifiedAt);
+          }
+
+          return (
+            <div key={transaction.id} className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-600 rounded-xl shadow-md p-6 hover:border-purple-400 transition">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="text-xl font-bold text-white">{transaction.description}</h3>
+                  <p className="text-purple-300">
+                    {isBuyer ? 'To: ' : 'From: '}
+                    {otherUser?.name}
+                  </p>
+                  <p className="text-sm text-gray-400 flex items-center mt-1">
+                    <Clock className="w-4 h-4 mr-1" />
+                    Created {daysElapsed} {daysElapsed === 1 ? 'day' : 'days'} ago
+                  </p>
+                  {transaction.sellerVerified && (
+                    <p className="text-sm text-green-400 font-medium flex items-center mt-1">
+                      <CheckCircle className="w-4 h-4 mr-1" />
+                      Seller verified {daysSinceSellerVerified} {daysSinceSellerVerified === 1 ? 'day' : 'days'} ago
+                    </p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <p className="text-2xl font-bold text-white">${transaction.amount.toFixed(2)}</p>
+                  <StatusBadge status={transaction.status} />
+                </div>
+              </div>
+
+              {transaction.status === 'pending' && (
+                <>
+                  {!transaction.sellerVerified && daysElapsed >= 5 && (
+                    <div className={`border-l-4 p-4 mb-4 ${
+                      sellerTimeout 
+                        ? 'bg-red-900 bg-opacity-30 border-red-500' 
+                        : 'bg-yellow-900 bg-opacity-30 border-yellow-500'
+                    }`}>
+                      <div className="flex items-center">
+                        <AlertTriangle className={`w-5 h-5 mr-2 ${
+                          sellerTimeout ? 'text-red-400' : 'text-yellow-400'
+                        }`} />
+                        <p className={`text-sm font-semibold ${
+                          sellerTimeout ? 'text-red-300' : 'text-yellow-300'
+                        }`}>
+                          {sellerTimeout 
+                            ? '⚠️ Seller Timeout Exceeded (7+ days)'
+                            : `⏰ Seller has ${7 - daysElapsed} days to verify`
+                          }
+                        </p>
+                      </div>
+                      {sellerTimeout && isBuyer && (
+                        <p className="text-sm text-red-300 mt-2">
+                          The crow has been watching - seller hasn't verified in 7+ days. You can cancel and request an automatic refund.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {transaction.sellerVerified && daysSinceSellerVerified >= 2 && isBuyer && (
+                    <div className={`border-l-4 p-4 mb-4 ${
+                      buyerTimeout 
+                        ? 'bg-orange-900 bg-opacity-30 border-orange-500' 
+                        : 'bg-yellow-900 bg-opacity-30 border-yellow-500'
+                    }`}>
+                      <div className="flex items-center">
+                        <Clock className={`w-5 h-5 mr-2 ${
+                          buyerTimeout ? 'text-orange-400' : 'text-yellow-400'
+                        }`} />
+                        <p className={`text-sm font-semibold ${
+                          buyerTimeout ? 'text-orange-300' : 'text-yellow-300'
+                        }`}>
+                          {buyerTimeout 
+                            ? '⚠️ 3+ days since seller agreed'
+                            : `⏰ ${3 - daysSinceSellerVerified} days remaining to confirm`
+                          }
+                        </p>
+                      </div>
+                      <p className={`text-sm mt-2 ${
+                        buyerTimeout ? 'text-orange-300' : 'text-yellow-300'
+                      }`}>
+                        Please confirm receipt or the system may auto-release funds.
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {transaction.appeal && (
+                <div className="bg-yellow-900 bg-opacity-30 border-l-4 border-yellow-500 p-4 mb-4">
+                  <p className="text-sm font-semibold text-yellow-300">Appeal Filed</p>
+                  <p className="text-sm text-yellow-400">{transaction.appeal.reason}</p>
+                </div>
+              )}
+
+              <div className="flex space-x-3">
+                {isSeller && transaction.status === 'pending' && !transaction.sellerVerified && (
+                  <button
+                    onClick={() => sellerVerifyTransaction(transaction.id)}
+                    className="flex-1 bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition border border-purple-500"
+                  >
+                    ✓ Verify Transaction
+                  </button>
+                )}
+
+                {isBuyer && transaction.status === 'pending' && transaction.sellerVerified && (
+                  <>
+                    <button
+                      onClick={() => releasePayment(transaction.id)}
+                      className="flex-1 bg-green-600 text-white py-2 rounded-lg font-semibold hover:bg-green-700 transition border border-green-500"
+                    >
+                      Release Payment
+                    </button>
+                    <button
+                      onClick={() => requestRefund(transaction.id)}
+                      className="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition border border-red-500"
+                    >
+                      Request Refund
+                    </button>
+                  </>
+                )}
+
+                {isBuyer && transaction.status === 'pending' && sellerTimeout && (
+                  <button
+                    onClick={() => cancelAndRefund(transaction.id)}
+                    className="flex-1 bg-red-700 text-white py-2 rounded-lg font-semibold hover:bg-red-800 transition border border-red-500"
+                  >
+                    Cancel & Request Refund
+                  </button>
+                )}
+
+                {transaction.status === 'refund_requested' && !transaction.appeal && (
+                  <button
+                    onClick={() => setAppealingTx(transaction.id)}
+                    className="flex-1 bg-orange-600 text-white py-2 rounded-lg font-semibold hover:bg-orange-700 transition border border-orange-500"
+                  >
+                    File Appeal
+                  </button>
+                )}
+              </div>
+
+              {appealingTx === transaction.id && (
+                <form onSubmit={handleFileAppeal} className="mt-4 p-4 bg-gray-800 border border-purple-500 rounded-lg">
+                  <label className="block text-sm font-medium text-purple-300 mb-2">Appeal Reason</label>
+                  <textarea
+                    value={appealReason}
+                    onChange={(e) => setAppealReason(e.target.value)}
+                    className="w-full px-4 py-3 bg-gray-900 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500 mb-3"
+                    rows="3"
+                    placeholder="Explain why you're filing this appeal..."
+                    required
+                  />
+                  <div className="flex space-x-3">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition border border-purple-500"
+                    >
+                      Submit Appeal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAppealingTx(null)}
+                      className="flex-1 bg-gray-700 text-gray-300 py-2 rounded-lg font-semibold hover:bg-gray-600 transition border border-gray-600"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Chat Interface */}
+              <ChatInterface 
+                transaction={transaction}
+                currentUser={currentUser}
+                users={users}
+                sendMessage={sendMessage}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const NewTransactionView = ({ users, currentUser, createTransaction }) => {
+  const [sellerId, setSellerId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+
+  const sellers = users.filter(u => u.role === 'seller');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    createTransaction(sellerId, amount, description);
+    setSellerId('');
+    setAmount('');
+    setDescription('');
+  };
+
+  return (
+    <div>
+      <h2 className="text-3xl font-bold text-purple-300 mb-6 flex items-center">
+        <Bird className="w-8 h-8 mr-3" />
+        Create New Transaction
+      </h2>
+      
+      <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-500 rounded-xl shadow-md p-8 max-w-2xl">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-purple-300 mb-2">Select Seller</label>
+            <select
+              value={sellerId}
+              onChange={(e) => setSellerId(e.target.value)}
+              className="w-full px-4 py-3 bg-gray-800 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500"
+              required
+            >
+              <option value="">Choose a seller...</option>
+              {sellers.map(seller => (
+                <option key={seller.id} value={seller.id}>{seller.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-purple-300 mb-2">Amount</label>
+            <input
+              type="number"
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full px-4 py-3 bg-gray-800 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500"
+              placeholder="Enter amount"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-purple-300 mb-2">Description</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-4 py-3 bg-gray-800 border border-purple-500 text-white rounded-lg focus:ring-2 focus:ring-purple-500"
+              rows="4"
+              placeholder="What are you purchasing?"
+              required
+            />
+          </div>
+
+          <div className="bg-purple-900 bg-opacity-30 border-l-4 border-purple-500 p-4">
+            <p className="text-sm text-purple-200 flex items-center">
+              <Eye className="w-4 h-4 mr-2" />
+              <strong>How ObCrow works:</strong>
+            </p>
+            <p className="text-sm text-purple-300 mt-2">
+              Funds will be held in escrow. The seller has 7 days to verify. 
+              Once verified, you have 3 days to confirm receipt. If the seller doesn't respond in 7 days, 
+              you can cancel and get an automatic refund. The crow is always watching! 👁️
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-gradient-to-r from-purple-600 to-pink-600 text-white py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-pink-700 transition text-lg border border-purple-500 shadow-lg"
+          >
+            Create Transaction & Deposit to Escrow
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+const AdminView = ({ transactions, users, adminResolveDispute, getDaysElapsed }) => {
+  const disputedTransactions = transactions.filter(t => t.status === 'disputed' || t.status === 'refund_requested');
+
+  return (
+    <div>
+      <h2 className="text-3xl font-bold text-purple-300 mb-6 flex items-center">
+        <Bird className="w-8 h-8 mr-3" />
+        Admin Panel - The Crow's Nest
+      </h2>
+      
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-purple-400 text-sm font-semibold">Total Users</p>
+              <p className="text-3xl font-bold text-white">{users.length}</p>
+            </div>
+            <Users className="w-12 h-12 text-purple-500" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-green-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-green-400 text-sm font-semibold">Total Transactions</p>
+              <p className="text-3xl font-bold text-white">{transactions.length}</p>
+            </div>
+            <FileText className="w-12 h-12 text-green-500" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-red-500 rounded-xl shadow-md p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-red-400 text-sm font-semibold">Pending Disputes</p>
+              <p className="text-3xl font-bold text-white">{disputedTransactions.length}</p>
+            </div>
+            <AlertCircle className="w-12 h-12 text-red-500" />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-gradient-to-br from-gray-900 to-gray-800 border-2 border-purple-500 rounded-xl shadow-md p-6">
+        <h3 className="text-xl font-bold text-purple-300 mb-4 flex items-center">
+          <Eye className="w-5 h-5 mr-2" />
+          Disputes & Refund Requests
+        </h3>
+        
+        {disputedTransactions.length === 0 ? (
+          <p className="text-gray-400 text-center py-8 flex items-center justify-center">
+            <Feather className="w-5 h-5 mr-2" />
+            No pending disputes - the crow rests
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {disputedTransactions.map(transaction => {
+              const buyer = users.find(u => u.id === transaction.buyerId);
+              const seller = users.find(u => u.id === transaction.sellerId);
+              const daysElapsed = getDaysElapsed(transaction.createdAt);
+
+              return (
+                <div key={transaction.id} className="border-2 border-purple-600 bg-gray-800 rounded-lg p-6">
+                  <div className="flex justify-between items-start mb-4">
+                    <div>
+                      <h4 className="text-lg font-bold text-white">{transaction.description}</h4>
+                      <p className="text-sm text-purple-300">Amount: ${transaction.amount.toFixed(2)}</p>
+                      <p className="text-sm text-purple-300">Buyer: {buyer?.name}</p>
+                      <p className="text-sm text-purple-300">Seller: {seller?.name}</p>
+                      <p className="text-sm text-gray-400 flex items-center mt-1">
+                        <Clock className="w-4 h-4 mr-1" />
+                        {daysElapsed} {daysElapsed === 1 ? 'day' : 'days'} old
+                      </p>
+                    </div>
+                    <StatusBadge status={transaction.status} />
+                  </div>
+
+                  {transaction.appeal && (
+                    <div className="bg-yellow-900 bg-opacity-30 border-l-4 border-yellow-500 p-4 mb-4">
+                      <p className="text-sm font-semibold text-yellow-300">Appeal Details</p>
+                      <p className="text-sm text-yellow-400">{transaction.appeal.reason}</p>
+                      <p className="text-xs text-yellow-500 mt-2">
+                        Filed: {new Date(transaction.appeal.filedAt).toLocaleString()}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex space-x-3">
+                    <button
+                      onClick={() => adminResolveDispute(transaction.id, 'refund')}
+                      className="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition border border-red-500"
+                    >
+                      Refund Buyer
+                    </button>
+                    <button
+                      onClick={() => adminResolveDispute(transaction.id, 'release')}
+                      className="flex-1 bg-green-600 text-white py-2 rounded-lg font-semibold hover:bg-green-700 transition border border-green-500"
+                    >
+                      Release to Seller
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const StatusBadge = ({ status }) => {
+  const statusConfig = {
+    pending: { color: 'bg-yellow-900 text-yellow-300 border-yellow-500', text: 'Pending' },
+    completed: { color: 'bg-green-900 text-green-300 border-green-500', text: 'Completed' },
+    refund_requested: { color: 'bg-orange-900 text-orange-300 border-orange-500', text: 'Refund Requested' },
+    disputed: { color: 'bg-red-900 text-red-300 border-red-500', text: 'Disputed' },
+    refunded: { color: 'bg-blue-900 text-blue-300 border-blue-500', text: 'Refunded' },
+  };
+
+  const config = statusConfig[status] || statusConfig.pending;
+
+  return (
+    <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${config.color}`}>
+      {config.text}
+    </span>
+  );
+};
+
+
+
+// Render the app
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<ObCrowApp />);
+    </script>
+</body>
+</html>
